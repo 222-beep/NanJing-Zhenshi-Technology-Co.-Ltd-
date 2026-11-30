@@ -10,6 +10,19 @@
 #include <type_traits>
 #include <utility>
 
+// 消息接收统计。计数发生在订阅回调入口，与业务层读取次数无关。
+inline TopicMessageReceiveStats getRtReceiveStats() {
+    return getSystemState().getRtReceiveStats();
+}
+
+inline TopicMessageReceiveStats getNrtReceiveStats() {
+    return getSystemState().getNrtReceiveStats();
+}
+
+inline TopicMessageFrequencyReport measureReceiveFrequency(int duration_ms = 5000) {
+    return measureMessageFrequency(duration_ms);
+}
+
 // ============================================================================
 // SystemStateReader — 在 SharedSystemState 之上封装的便捷只读访问层
 //
