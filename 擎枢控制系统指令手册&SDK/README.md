@@ -122,8 +122,6 @@ python3.10 MoveAbsJ_SDK/MoveAbsJ_py/main.py
 | Topic 全字段 Snapshot | [topic_sub_snapshot.cpp](Topic_SDK/topic_c++/topic_c++/src/topic_sub_snapshot.cpp) | [topic_sub_snapshot.py](Topic_SDK/topic.py/topic_all_py/examples/topic_sub_snapshot.py) |
 | Topic 接收频率检测 | [topic_frequency.cpp](Topic_SDK/topic_c++/topic_c++/src/topic_frequency.cpp) | [topic_frequency.py](Topic_SDK/topic.py/topic_all_py/examples/topic_frequency.py) |
 
-旧版 Python 的 [系统状态与错误码示例](Topic_SDK/topic_py/examples/topic_sub_socket_state.py) 仍保留在 `topic_py/`，继续使用 `common/topic/`；它不属于上表的新独立工程。
-
 ## 目录与公共库
 
 ```text
@@ -131,10 +129,9 @@ Hello_Demo_Example/
 ├── README.md
 ├── CHANGELOG.md
 ├── common/
-│   ├── rpc/
-│   │   ├── c++/                  # include/ 头文件、lib/ 预编译库
-│   │   └── python/               # rpc_client.py、lib/ 扩展模块
-│   └── topic/                    # 保留的旧版 Topic 公共依赖
+│   └── rpc/
+│       ├── c++/                  # include/ 头文件、lib/ 预编译库
+│       └── python/               # rpc_client.py、lib/ 扩展模块
 ├── MoveAbsJ_SDK/                  # 标准模块结构示例
 │   ├── MoveAbsJ_c++/              # CMakeLists.txt、src/
 │   └── MoveAbsJ_py/               # main.py 及变体
@@ -145,12 +142,12 @@ Hello_Demo_Example/
 │   ├── topic.py/
 │   │   ├── README.md             # 新版 Python 说明
 │   │   └── topic_all_py/         # main.py、examples/、lib/、API.md
-│   └── topic_py/                 # 保留的旧版 Python 示例，使用 common/topic/
+│   └── README.md                 # Topic 模块总说明
 ├── RealSenseCamera_SDK/           # RealSenseCamera_py/、独立说明
 └── …                             # 其余模块见上表
 ```
 
-各示例彼此独立，使用随附的预编译依赖。标准 RPC 模块继续共用 `common/rpc/`；新版 Topic C++ 和 Python 则各自携带依赖，不再引用 `common/topic/`。不要混用新旧工程的封装、头文件和二进制库。
+各示例彼此独立，使用随附的预编译依赖。标准 RPC 模块继续共用 `common/rpc/`；Topic C++ 和 Python 则各自携带依赖（旧公共依赖目录 `common/topic/` 已删除）。不要混用两套工程的封装、头文件和二进制库。
 
 下表的库路径相对于“基准目录”：
 
@@ -163,7 +160,7 @@ Hello_Demo_Example/
 
 `<arch>` 为 `x86` 或 `arm`。Topic Python 的 Protobuf/ZeroMQ 依赖位于 `cp310/` 的上一级。标准 Python 示例通过 `sys.path` 引入公共 `rpc_client.py`；新版 Topic 由工程内的 `platform_loader.py` 加载同目录 `lib/` 下的扩展。
 
-`Topic_SDK/topic_py/` 及 `common/topic/` 仍保留，旧版 Python 加载器继续引用后者。本 README 的 Topic 快速开始、构建和 API 链接均采用新版独立工程。
+旧版 Python 工程 `Topic_SDK/topic_py/` 及公共依赖目录 `common/topic/` 已删除，Topic 仅保留上述两套独立工程。本 README 的 Topic 快速开始、构建和 API 链接均采用新版独立工程。
 
 Linux 下文件名区分大小写：例如双臂 MoveAbsJ 的子目录实际为 `MoveAbsJ_double_c++`、`MoveAbsJ_double_py`。新版 Topic C++ 的路径包含两层 `topic_c++/`，Python 路径包含名为 `topic.py/` 的目录，请勿省略层级。
 
@@ -385,7 +382,7 @@ http://<robot-ip>:6888/RsCameraSensor/1/0/color
 | `GLIBC_*`、`GLIBCXX_*`、Protobuf 符号错误 | 系统 ABI 与实际加载的 `.so` 是否匹配；检查库环境说明及 `ldd` 输出 |
 | 缺少 `CallAwaitRawMsg`、`CallAsyncRawMsg` 或 `RealtimeChannel` | Python 封装与 `.pyd/.so` 版本不一致，需配套更新，不能只替换 `rpc_client.py` |
 | Topic 构建目录没有 `CMakeLists.txt` | 新版工程在 `Topic_SDK/topic_c++/topic_c++/`，`-S` 路径不能只写外层目录 |
-| Topic 频率统计接口不存在 | 确认使用 `topic.py/topic_all_py/` 的新版封装和配套扩展，而非 `topic_py/` 或 `common/topic/` 中的旧库 |
+| Topic 频率统计接口不存在 | 确认使用 `topic.py/topic_all_py/` 的新版封装和配套扩展（旧版 `topic_py/` 与 `common/topic/` 已删除） |
 | 连接后看不到发送/响应日志 | 默认 `debug=False` / `false`，可显式开启或使用响应回调；无日志不能证明没有下发命令 |
 | 同步发送长时间等待 | 检查指令是否持续运行、响应时机及当前请求超时；缩短超时不会自动停止运动 |
 
