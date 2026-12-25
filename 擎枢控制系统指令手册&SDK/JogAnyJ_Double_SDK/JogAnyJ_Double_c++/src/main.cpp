@@ -1,4 +1,5 @@
 ﻿#include "rpc_client.h"
+#include "robot_init.h"
 #include <cstdio>
 #include <iostream>
 #include <vector>
@@ -12,16 +13,7 @@
 int main() {
     const std::string robot_ip = "192.168.11.11";
 
-    // ---- 命令定义 --------------------------------------------------
-
-    std::vector<std::string> init_cmds = {
-        "{Clear}",
-        "{Disable}",
-        "{Recover}",
-        "{Mode}",
-        "{Enable}",
-        "{Start}"
-    };
+    // ---- 用户指令定义 -----------------------------------------------
 
     // 双臂 JogAnyJ 指令使用 || 分隔左右臂
     std::vector<std::string> joganyj_cmd = {
@@ -37,37 +29,26 @@ int main() {
         "||JogAnyJ --jointtarget_value={-0.3,0.3,-0.1,0,0,0,0,0,0,0} --joint_vel=0.1 --joint_acc=0.5 --joint_dec=0.5 --last_count=100}"
     };
 
-    // ---- 连接机器人控制器 -------------------------------------------
+    // ---- 连接控制器并执行初始化指令（见 robot_init.h）----------------
 
-    std::cout << "Connecting: " << std::endl;
-    cpp_rpc::CPPClient client(robot_ip, 5868);
-    if (!client.IsConnected()) {
-        std::cerr << "Connection failed! Aborting all commands." << std::endl;
+    auto client_ptr = init_robot(robot_ip);
+    if (!client_ptr) {
         return -1;
     }
-    std::cout << "Connected: " << std::endl;
+    auto& client = *client_ptr;
 
     // ==================================================================
-    //  示例 1：通用同步 RPC（最常见用法）
-    //  返回值只有 return_code / subcmd_index / return_message
-    //  执行初始化
+    //  通用同步 RPC（逐条等待返回）
+    //  依次发送双臂 JogAnyJ 关节目标指令
     // ==================================================================
-    //  send_rpcsy<RespDemo>(client, init_cmds, 间隔ms)
+    //  send_rpcsy<RespDemo>(client, joganyj_cmd, 间隔ms)
 
-    send_rpcsy<RespDemo>(client, init_cmds, 100);
+    send_rpcsy<RespDemo>(client, joganyj_cmd, 100);
 
     // ==================================================================
-    //  示例 2：通用异步 RPC（不等返回，通过回调处理结果）
-    //  for 循环持续发送双臂 JogAnyJ 保持点动
+    //  异步发送（与同步发送相同的指令和间隔，不等返回；按需取消注释）
     // ==================================================================
-    //  send_rpcAsy(client, joganyj_cmd, 间隔ms)
-
-    //持续发送 10 条指令
-    for(int i = 0; i < 10; ++i)
-    {
-        send_rpcAsy(client, joganyj_cmd, 0);
-        delay_ms(200);
-    }
+    // send_rpcAsy(client, joganyj_cmd, 100);
 
     return 0;
 }

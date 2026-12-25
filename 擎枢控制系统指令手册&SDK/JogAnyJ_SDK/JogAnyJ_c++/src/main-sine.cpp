@@ -2,7 +2,7 @@
 //  main1.cpp  ——  单臂 JogAnyJ 正弦运动控制
 //
 //  功能：
-//    1. 连接机器人控制器，执行 Clear → Disable → Enable 初始化
+//    1. 连接机器人控制器并执行标准初始化指令（见 robot_init.h）
 //    2. 支持 start / stop / custom / exit 交互式命令
 //    3. start：以 100Hz 异步下发正弦运动指令，同步导出 CSV 指令数据
 //    4. custom：手动输入关节角度，同步下发单次指令
@@ -16,6 +16,7 @@
 #endif
 
 #include "rpc_client.h"
+#include "robot_init.h"
 #include <iostream>
 #include <vector>
 #include <string>
@@ -65,9 +66,8 @@ const string START_DEC = "{1.0}";     // 减速度（低速）
 const string START_VEL = "{1.0}";     // 速度（低速）
 const int    START_LAST_COUNT = 300;
 
-// 机器人 IP 与端口
-const string ROBOT_IP  = "192.168.11.11";
-const int    ROBOT_PORT = 5868;
+// 机器人 IP
+const string ROBOT_IP = "192.168.11.11";
 
 // 运行标志
 atomic<bool> running(false);
@@ -199,16 +199,6 @@ int main() {
 #endif
     string input;
 
-    // 初始化命令：清除错误 → 去使能 → 恢复 → 模式 → 使能 → 启动
-    vector<string> init_cmds = {
-        "{Clear}",
-        "{Disable}",
-        "{Recover}",
-        "{Mode}",
-        "{Enable}",
-        "{Start}",
-    };
-
     // 全零初始关节位置
     string zero_joint_pos = make_zero_joint_pos(NUM_JOINTS);
 
@@ -222,11 +212,12 @@ int main() {
         "{Stop --last_count=10}"
     };
 
-    // 创建 RPC 客户端连接
-    cpp_rpc::CPPClient client(ROBOT_IP, ROBOT_PORT);
-
-    // 执行初始化命令序列（Clear → Disable → Recover → Mode → Enable → Start）
-    send_rpcsy<RespDemo>(client, init_cmds, 100);
+    // 连接控制器并执行初始化指令（Clear → Disable → Recover → Mode → Enable → Start）
+    auto client_ptr = init_robot(ROBOT_IP);
+    if (!client_ptr) {
+        return -1;
+    }
+    auto& client = *client_ptr;
 
     // 主循环
     while (true) {

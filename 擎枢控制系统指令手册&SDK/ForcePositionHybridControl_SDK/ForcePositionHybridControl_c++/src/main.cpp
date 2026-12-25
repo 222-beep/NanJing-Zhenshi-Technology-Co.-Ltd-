@@ -1,4 +1,5 @@
 ﻿#include "rpc_client.h"
+#include "robot_init.h"
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -33,17 +34,6 @@ int main() {
     SetConsoleOutputCP(CP_UTF8);
 #endif
     std::signal(SIGINT, on_sigint);
-
-    const std::vector<std::string> init_cmds = {
-        "{Clear}",
-        "{Disable}",
-        "{Recover}",
-        "{Mode}",
-        "{Enable}",
-        "{SetUsingSP --state=on}",
-        "{Var --clear}",
-        "{Start}",
-    };
 
     const std::vector<std::string> stop_cmds = {
         "{Stop}",
@@ -88,10 +78,14 @@ int main() {
     }
     const std::vector<std::string>& drag_cmds = *it->second;
 
-    cpp_rpc::CPPClient client(robot_ip, 5868);
+    // ---- 连接控制器并执行初始化指令（见 robot_init.h）----------------
+    // 笛卡尔运动例程：自动追加 {SetUsingSP --state=on} 与 {Var --clear}
 
-    // 指令间隔 100ms（与 Python 版 sleep_s=0.1 一致）
-    send_rpcsy<RespDemo>(client, init_cmds, 100);
+    auto client_ptr = init_robot(robot_ip, true, true);
+    if (!client_ptr) {
+        return -1;
+    }
+    auto& client = *client_ptr;
 
     try {
         // ForcePositionHybridControl 是持续型控制，不要在循环里一直重复发

@@ -1,4 +1,5 @@
 ﻿#include "rpc_client.h"
+#include "robot_init.h"
 #include <cstdio>
 #include <iostream>
 #include <vector>
@@ -12,17 +13,7 @@
 int main() {
     const std::string robot_ip = "192.168.11.11";
 
-    // ---- 命令定义 --------------------------------------------------
-
-    std::vector<std::string> init_cmds = {
-        "{Clear}",
-        "{Disable}",
-        "{Recover}",
-        "{Mode}",
-        "{Enable}",
-        "{SetUsingSP --state=on}",
-        "{Start}"
-    };
+    // ---- 用户指令定义 -----------------------------------------------
 
     // 同步示例指令：MoveAbsJ 依次到 3 个关节目标点
     std::vector<std::string> sync_cmd = {
@@ -42,24 +33,22 @@ int main() {
         "{SpeedL --vel={-0.01,0,0,0,0,0} --last_count=100}"
     };
 
-    // ---- 连接机器人控制器 -------------------------------------------
+    // ---- 连接控制器并执行初始化指令（见 robot_init.h）----------------
+    // SyncAsync 同时演示 SpeedL，初始化自动追加 {SetUsingSP --state=on}
 
-    std::cout << "Connecting: " << std::endl;
-    cpp_rpc::CPPClient client(robot_ip, 5868);
-    if (!client.IsConnected()) {
-        std::cerr << "Connection failed! Aborting all commands." << std::endl;
+    auto client_ptr = init_robot(robot_ip, true);
+    if (!client_ptr) {
         return -1;
     }
-    std::cout << "Connected: " << std::endl;
+    auto& client = *client_ptr;
 
     // ==================================================================
     //  示例 1：通用同步 RPC（最常见用法）
     //  返回值只有 return_code / subcmd_index / return_message
-    //  执行初始化 + MoveAbsJ 同步运动序列
+    //  MoveAbsJ 同步运动序列
     // ==================================================================
     //  send_rpcsy<RespDemo>(client, cmds, 间隔ms)
 
-    send_rpcsy<RespDemo>(client, init_cmds, 100);
     send_rpcsy<RespDemo>(client, sync_cmd, 100);
 
     // ==================================================================

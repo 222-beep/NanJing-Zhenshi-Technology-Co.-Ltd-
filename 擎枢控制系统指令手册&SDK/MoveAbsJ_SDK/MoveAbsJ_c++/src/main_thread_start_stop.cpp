@@ -1,4 +1,5 @@
 #include "rpc_client.h"
+#include "robot_init.h"
 #include <cstdio>
 #include <iostream>
 #include <vector>
@@ -10,12 +11,11 @@
 // ==================================================================
 //  main  ——  使用示例（运动指令同步发送，Start / Stop 用独立线程）
 //  流程结构：
-//    1. 定义初始化指令（不含 Start）
-//    2. 连接机器人控制器
-//    3. 同步发送初始化指令
-//    4. 在独立线程中发送 Start（send_rpc_thread，见 rpc_client.h）
-//    5. 同步发送运动指令（send_rpcsy，在主线程，不使用独立线程）
-//    6. 在独立线程中发送 Stop 停止运动
+//    1. 定义关节目标变量（作为初始化附加指令）
+//    2. 连接控制器并同步发送初始化指令（不含 Start，见 robot_init.h）
+//    3. 在独立线程中发送 Start（send_rpc_thread，见 rpc_client.h）
+//    4. 同步发送运动指令（send_rpcsy，在主线程，不使用独立线程）
+//    5. 在独立线程中发送 Stop 停止运动
 //
 //  说明：Start 与 Stop 都通过独立线程发送；Start 发完先 .get() 等其返回，
 //  保证 Start 先于运动指令到达。主线程用 send_rpcsy 同步发送运动指令时会
@@ -25,16 +25,10 @@
 int main() {
     const std::string robot_ip = "192.168.11.11";
 
-    // ---- 命令定义 --------------------------------------------------
+    // ---- 用户指令定义 -----------------------------------------------
 
-    // 初始化指令（同步发送）：不含 Start，Start 移到独立线程发送
-    std::vector<std::string> init_cmds = {
-        "{Clear}",
-        "{Disable}",
-        "{Recover}",
-        "{Mode}",
-        "{Enable}",
-        "{Var --clear}",
+    // 关节目标变量定义（初始化时一并定义，不含 Start：Start 移到独立线程发送）
+    std::vector<std::string> var_cmds = {
     //    "{Var --type=jointtarget --name=（变量名）
     //                  --value={ jointtarget 共 10 位，不足补 0，单位：弧度 }}"
         "{Var --type=jointtarget --name=j0 --value={0,0,0,0,0,0,0,0,0,0}}",
@@ -44,7 +38,7 @@ int main() {
 
     // 运动指令（主线程同步发送，不用独立线程）：MoveAbsJ j1 -> j2 -> j0
     std::vector<std::string> motion_cmds = {
-    //    "{MoveAbsJ --jointtarget_var=（关节目标变量名，需先在 init_cmds 中通过 Var 预定义）}"
+    //    "{MoveAbsJ --jointtarget_var=（关节目标变量名，需先通过 Var 预定义）}"
         "{MoveAbsJ --jointtarget_var=j1}",
         "{MoveAbsJ --jointtarget_var=j2}",
         "{MoveAbsJ --jointtarget_var=j0}"
@@ -56,26 +50,17 @@ int main() {
     // 独立线程发送的停止指令
     const std::string stop_cmd = "{Stop}";
 
-    // ---- 连接机器人控制器 -------------------------------------------
+    // ---- 连接控制器并执行初始化指令（见 robot_init.h）----------------
+    // 初始化指令不含 Start（with_start=false），Start 由独立线程发送
 
-    std::cout << "Connecting: " << std::endl;
-    cpp_rpc::CPPClient client(robot_ip, 5868);
-    if (!client.IsConnected()) {
-        std::cerr << "Connection failed! Aborting all commands." << std::endl;
+    auto client_ptr = init_robot(robot_ip, false, true, false, var_cmds);
+    if (!client_ptr) {
         return -1;
     }
-    std::cout << "Connected: " << std::endl;
+    auto& client = *client_ptr;
 
     // ==================================================================
-    //  示例 1：通用同步 RPC 发送初始化指令
-    //  返回值只有 return_code / subcmd_index / return_message
-    // ==================================================================
-    //  send_rpcsy<RespDemo>(client, cmds, 间隔ms)
-
-    send_rpcsy<RespDemo>(client, init_cmds, 100);
-
-    // ==================================================================
-    //  示例 2：Start / Stop 独立线程发送，运动指令主线程同步发送
+    //  Start / Stop 独立线程发送，运动指令主线程同步发送
     //
     //  Start 在独立线程中发送，发完先 .get() 等其返回，保证 Start 先于
     //  运动指令到达。主线程 send_rpcsy(motion_cmds) 会阻塞直到运动跑完/被

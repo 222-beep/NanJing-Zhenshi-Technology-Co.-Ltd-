@@ -4,6 +4,12 @@
 
 ---
 
+## 2026-12-25
+
+### 同步 Gitee 更新（指令手册&SDK）
+
+- f2f432c 精简了main.cpp文件
+
 ## 2026-11-30
 
 ### 同步 Gitee 更新（指令手册&SDK）
@@ -277,6 +283,7 @@
 - **初始化** 仓库，上传各 SDK 模块（DragInCST、ForcePositionHybridControl、IOModule、JogAnyJ、JogC、MoveAbsJ、MoveBlend、MoveS、MoveSeriesToppJ、SubLoop、SyncAsync、Topic 等）
 - **上传** `指令手册-合-v1.7.4.pdf`、`Web使用手册v1.7.2.pdf`
 - **创建** 3 个独立分支分别存放文档、SDK 和上位机例程
+
 
 
 

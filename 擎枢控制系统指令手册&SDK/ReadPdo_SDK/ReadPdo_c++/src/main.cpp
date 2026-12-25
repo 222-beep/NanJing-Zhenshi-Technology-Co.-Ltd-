@@ -1,4 +1,5 @@
 #include "rpc_client.h"
+#include "robot_init.h"
 #include <cstdio>
 #include <iostream>
 #include <string>
@@ -12,16 +13,7 @@
 int main() {
     const std::string robot_ip = "192.168.11.11";
 
-    // ---- 命令定义 --------------------------------------------------
-
-    std::vector<std::string> init_cmds = {
-        "{Clear}",
-        "{Disable}",
-        "{Recover}",
-        "{Mode}",
-        "{Enable}",
-        "{Start}"
-    };
+    // ---- 用户指令定义 -----------------------------------------------
 
     std::vector<std::string> readpdo_cmd = {
     //    "{ReadPdo --slave_id=（从站编号）
@@ -33,27 +25,16 @@ int main() {
         "{ReadPdo --slave_id=6 --index=0x6041 --sub_index=0x00 --size=16 --interval=1 --loop=1}"
     };
 
-    // ---- 连接机器人控制器 -------------------------------------------
+    // ---- 连接控制器并执行初始化指令（见 robot_init.h）----------------
 
-    std::cout << "Connecting: " << std::endl;
-    cpp_rpc::CPPClient client(robot_ip, 5868);
-    if (!client.IsConnected()) {
-        std::cerr << "Connection failed! Aborting all commands." << std::endl;
+    auto client_ptr = init_robot(robot_ip);
+    if (!client_ptr) {
         return -1;
     }
-    std::cout << "Connected: " << std::endl;
+    auto& client = *client_ptr;
 
     // ==================================================================
-    //  示例 1：通用同步 RPC（最常见用法）
-    //  返回值只有 return_code / subcmd_index / return_message
-    //  执行初始化
-    // ==================================================================
-    //  send_rpcsy<RespDemo>(client, init_cmds, 间隔ms)
-
-    send_rpcsy<RespDemo>(client, init_cmds, 100);
-
-    // ==================================================================
-    //  示例 2：扩展返回值同步 RPC
+    //  扩展返回值同步 RPC
     //  ReadPdo 使用专用响应类型 RespPdo，额外返回 pdo_value 字段
     //  send_rpcsy 返回 std::vector<RespPdo>，直接从返回值读取 pdo_value
     // ==================================================================

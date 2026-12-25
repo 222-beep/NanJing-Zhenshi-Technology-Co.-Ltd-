@@ -1,4 +1,5 @@
 #include "rpc_client.h"
+#include "robot_init.h"
 #include <cstdio>
 #include <iostream>
 #include <vector>
@@ -39,48 +40,44 @@
 int main() {
     const std::string robot_ip = "192.168.11.11";
 
-    // ---- 命令定义 --------------------------------------------------
+    // ---- 用户指令定义 -----------------------------------------------
 
-    std::vector<std::string> init_cmds = {
-        "{Clear}",
-        "{Disable}",
-        "{Recover}",
-        "{Mode}",
-        "{Enable}",
-        "{Var --clear}",
+    // 关节目标变量定义（MoveAbsJ 通过 --jointtarget_var 引用）
+    std::vector<std::string> var_cmds = {
     //    "{Var --type=jointtarget --name=（变量名）
     //                  --value={ jointtarget 共 10 位，不足补 0，单位：弧度 }}"
         "{Var --type=jointtarget --name=j0 --value={0,0,0,0,0,0,0,0,0,0}}",
         "{Var --type=jointtarget --name=j1 --value={0.1,-1.5,0,0,0,0,0,0,0,0}}",
-        "{Var --type=jointtarget --name=j2 --value={0.2,0,0,0,0,0,0,0,0,0}}",
-        "{Start}"
+        "{Var --type=jointtarget --name=j2 --value={0.2,0,0,0,0,0,0,0,0,0}}"
     };
 
     std::vector<std::string> moveabsj_cmd = {
-    //    "{MoveAbsJ --jointtarget_var=（关节目标变量名，需先在 init_cmds 中通过 Var 预定义）}"
+    //    "{MoveAbsJ --jointtarget_var=（关节目标变量名，需先通过 Var 预定义）}"
         "{MoveAbsJ --jointtarget_var=j1}",
         "{MoveAbsJ --jointtarget_var=j2}",
         "{MoveAbsJ --jointtarget_var=j0}"
     };
 
-    // ---- 连接机器人控制器 -------------------------------------------
+    // ---- 连接控制器（见 robot_init.h）--------------------------------
     //
-    //  参数②：client —— 就是这里构造的 CPPClient 对象，两个发送接口都按
-    //  引用接收它（cpp_rpc::CPPClient&）。
-    //    * 构造参数为「控制器 IP + 端口」，5868 是普通 RPC 字符串指令通道；
-    //      构造完成即已尝试建连，用 IsConnected() 判断是否成功。
+    //  参数②：client —— 这里通过 connect_robot(robot_ip) 建立的连接对象，
+    //  两个发送接口都按引用接收它（cpp_rpc::CPPClient&）。
+    //    * 内部以「控制器 IP + 端口」构造 CPPClient，5868 是普通 RPC
+    //      字符串指令通道；构造完成即已尝试建连，用 IsConnected() 判断。
     //    * 整个程序复用同一个 client 即可，不需要每条指令新建。
     //    * 每次发指令前封装层都会检查 IsConnected()，一旦发现连接断开，
     //      剩余指令直接中止并打印错误，因此 client 断连后不会静默丢指令。
     // ==================================================================
 
-    std::cout << "Connecting: " << std::endl;
-    cpp_rpc::CPPClient client(robot_ip, 5868);
-    if (!client.IsConnected()) {
-        std::cerr << "Connection failed! Aborting all commands." << std::endl;
+    auto client_ptr = connect_robot(robot_ip);
+    if (!client_ptr) {
         return -1;
     }
-    std::cout << "Connected: " << std::endl;
+    auto& client = *client_ptr;
+
+    // 标准初始化指令序列统一由 robot_init.h 的 make_init_cmds() 生成
+    // （本示例额外清空变量并定义关节目标变量 j0/j1/j2）
+    auto init_cmds = make_init_cmds(false, true, true, var_cmds);
 
     // ==================================================================
     //  示例 1：同步发送 send_rpcsy —— 逐个实参说明
@@ -98,7 +95,8 @@ int main() {
     //
     //  ② client —— 上面建立的连接对象，同步/异步共用同一个。
     //
-    //  ③ init_cmds —— 指令列表，按 vector 顺序逐条发送。
+    //  ③ init_cmds —— 指令列表（由 robot_init.h 的 make_init_cmds 生成），
+    //     按 vector 顺序逐条发送。
     //     每个字符串是一条完整指令：最外层 {} 包住整条指令，内部用
     //     "--参数=值" 传参，一条字符串里的 {} 不能跨行拆分。
     //     同步语义：发一条 → 阻塞等控制器返回该条结果 → 再发下一条，

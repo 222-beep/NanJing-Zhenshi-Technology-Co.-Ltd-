@@ -1,4 +1,5 @@
 ﻿#include "rpc_client.h"
+#include "robot_init.h"
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -31,17 +32,7 @@ int main() {
 
     const std::string robot_ip = "192.168.11.11";
 
-    // ---- 命令定义 --------------------------------------------------
-
-    std::vector<std::string> init_cmds = {
-        "{Clear}",
-        "{Disable}",
-        "{Recover}",
-        "{Mode}",
-        "{Enable}",
-        "{SetUsingSP --state=on}",
-        "{Start}"
-    };
+    // ---- 用户指令定义 -----------------------------------------------
 
     // 切换到 CST 拖拽模式（先清除运动记录，再设置全部轴及最大力矩）
     std::vector<std::string> switch_cst_cmd = {
@@ -65,30 +56,20 @@ int main() {
         "{Start --last_count=50}"
     };
 
-    // ---- 连接机器人控制器 -------------------------------------------
+    // ---- 连接控制器并执行初始化指令（见 robot_init.h）----------------
+    // DragInCST 属笛卡尔空间运动，初始化自动追加 {SetUsingSP --state=on}
 
-    std::cout << "Connecting: " << std::endl;
-    cpp_rpc::CPPClient client(robot_ip, 5868);
-    if (!client.IsConnected()) {
-        std::cerr << "Connection failed! Aborting all commands." << std::endl;
+    auto client_ptr = init_robot(robot_ip, true);
+    if (!client_ptr) {
         return -1;
     }
-    std::cout << "Connected: " << std::endl;
-
-    // ==================================================================
-    //  示例 1：通用同步 RPC（最常见用法）
-    //  返回值只有 return_code / subcmd_index / return_message
-    //  执行初始化
-    // ==================================================================
-    //  send_rpcsy<RespDemo>(client, init_cmds, 间隔ms)
-
-    send_rpcsy<RespDemo>(client, init_cmds, 100);
+    auto& client = *client_ptr;
 
     // 切换到 CST 拖拽模式（同步下发一次）
     send_rpcsy<RespDemo>(client, switch_cst_cmd, 100);
 
     // ==================================================================
-    //  示例 2：通用同步 RPC
+    //  通用同步 RPC
     //  DragInCST 只需同步发送一次，随后等待 Ctrl+C 退出拖拽
     // ==================================================================
     //  send_rpcsy<RespDemo>(client, dragincst_cmd, 间隔ms)

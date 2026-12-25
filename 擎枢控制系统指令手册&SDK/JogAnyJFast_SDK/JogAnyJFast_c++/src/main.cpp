@@ -1,4 +1,5 @@
 #include "rpc_client.h"
+#include "robot_init.h"
 #include <cstdio>
 #include <iostream>
 #include <vector>
@@ -17,16 +18,7 @@ int main() {
     constexpr int realtime_port = 5900;
     std::cout << "Robot IP: " << robot_ip << std::endl;
     int jog_cmd_count = 0;
-    // ---- 命令定义 --------------------------------------------------
-
-    std::vector<std::string> init_cmds = {
-        "{Clear}",
-        "{Disable}",
-        "{Recover}",
-        "{Mode}",
-        "{Enable}",
-        "{Start}"
-    };
+    // ---- 用户指令定义 -----------------------------------------------
 
     std::vector<std::string> joganyjfast_cmd = {
 //          JogAnyJFast 参数：
@@ -42,27 +34,19 @@ int main() {
         "{Stop --last_count=10}"
     };
 
-    // ---- 连接机器人控制器（5868：控制指令通道）----------------------
+    // ---- 连接控制器并执行初始化指令（见 robot_init.h）----------------
+    // 经 5868 控制指令通道连接并完成初始化
 
-    std::cout << "Connecting 5868: " << std::endl;
-    cpp_rpc::CPPClient rpc_client(robot_ip, 5868);
-    if (!rpc_client.IsConnected()) {
-        std::cerr << "5868 connection failed: "
-            << rpc_client.GetErrorInfo() << std::endl;
+    auto client_ptr = init_robot(robot_ip);
+    if (!client_ptr) {
         return 1;
     }
-    std::cout << "Connected 5868: " << std::endl;
+    auto& rpc_client = *client_ptr;
 
     // ==================================================================
-    //  示例 1：通用同步 RPC
-    //  经 5868 执行初始化
+    //  示例 1：通用异步 RPC
     // ==================================================================
-    //  send_rpcsy<RespDemo>(client, cmds, 间隔ms)
-    send_rpcsy<RespDemo>(rpc_client, init_cmds, 0);
-    // ==================================================================
-    //  示例 2：通用异步 RPC
-    // ==================================================================
-    //  send_rpcAsy<RespDemo>(client, cmds, 间隔ms)
+    //  send_rpcAsy(client, cmds, 间隔ms)
     send_rpcAsy(rpc_client, joganyjfast_cmd, 0);
     jog_cmd_count++;
    
@@ -74,7 +58,7 @@ int main() {
         return 2;
     }
     // ==================================================================
-    //  示例 3：5900 \ 5901端口下发关节目标
+    //  示例 2：5900 \ 5901端口下发关节目标
     //  FastJointTargetParam 为 5 组臂 × 10 关节的绝对关节位置（单位 rad），
     //  每次 send_realtime_joint_target 发送一帧，发送周期由调用方控制；
     //  本示例以 1ms 周期持续发送 2000 帧。

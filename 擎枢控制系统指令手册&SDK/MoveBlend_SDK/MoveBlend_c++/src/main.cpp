@@ -1,4 +1,5 @@
 ﻿#include "rpc_client.h"
+#include "robot_init.h"
 #include <cstdio>
 #include <iostream>
 #include <vector>
@@ -12,17 +13,7 @@
 int main() {
     const std::string robot_ip = "192.168.11.11";
 
-    // ---- 命令定义 --------------------------------------------------
-
-    std::vector<std::string> init_cmds = {
-        "{Clear}",
-        "{Disable}",
-        "{Recover}",
-        "{Mode}",
-        "{Enable}",
-        "{SetUsingSP --state=on}",
-        "{Start}"
-    };
+    // ---- 用户指令定义 -----------------------------------------------
 
     // MoveBlend 轨迹命令：first_insert 设置起点 -> insert_line/insert_circle 添加轨迹点 -> start 执行
     std::vector<std::string> moveblend_cmd = {
@@ -36,37 +27,27 @@ int main() {
         "{MoveBlend --type=start}"
     };
 
-    // ---- 连接机器人控制器 -------------------------------------------
+    // ---- 连接控制器并执行初始化指令（见 robot_init.h）----------------
+    // MoveBlend 属笛卡尔空间运动，初始化自动追加 {SetUsingSP --state=on}
 
-    std::cout << "Connecting: " << std::endl;
-    cpp_rpc::CPPClient client(robot_ip, 5868);
-    if (!client.IsConnected()) {
-        std::cerr << "Connection failed! Aborting all commands." << std::endl;
+    auto client_ptr = init_robot(robot_ip, true);
+    if (!client_ptr) {
         return -1;
     }
-    std::cout << "Connected: " << std::endl;
+    auto& client = *client_ptr;
 
     // ==================================================================
-    //  示例 1：通用同步 RPC（最常见用法）
-    //  返回值只有 return_code / subcmd_index / return_message
-    //  执行初始化
+    //  通用同步 RPC（逐条等待返回）
+    //  依次下发 MoveBlend 轨迹序列
     // ==================================================================
-    //  send_rpcsy<RespDemo>(client, init_cmds, 间隔ms)
+    //  send_rpcsy<RespDemo>(client, moveblend_cmd, 间隔ms)
 
-    send_rpcsy<RespDemo>(client, init_cmds, 100);
+    send_rpcsy<RespDemo>(client, moveblend_cmd, 100);
 
     // ==================================================================
-    //  示例 2：通用异步 RPC（不等返回，通过回调处理结果）
-    //  for 循环重复下发 MoveBlend 轨迹序列
+    //  异步发送（与同步发送相同的指令和间隔，不等返回；按需取消注释）
     // ==================================================================
-    //  send_rpcAsy(client, moveblend_cmd, 间隔ms)
-
-    //持续发送 10 组指令
-    for(int i = 0; i < 10; ++i)
-    {
-        send_rpcAsy(client, moveblend_cmd, 0);
-        delay_ms(5000);
-    }
+    // send_rpcAsy(client, moveblend_cmd, 100);
 
     return 0;
 }

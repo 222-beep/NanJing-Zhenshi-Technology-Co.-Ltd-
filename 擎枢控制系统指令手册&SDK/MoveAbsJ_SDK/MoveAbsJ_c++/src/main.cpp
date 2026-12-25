@@ -1,4 +1,5 @@
 ﻿#include "rpc_client.h"
+#include "robot_init.h"
 #include <cstdio>
 #include <iostream>
 #include <vector>
@@ -12,62 +13,45 @@
 int main() {
     const std::string robot_ip = "192.168.11.11";
 
-    // ---- 命令定义 --------------------------------------------------
+    // ---- 用户指令定义 -----------------------------------------------
 
-    std::vector<std::string> init_cmds = {
-        "{Clear}",
-        "{Disable}",
-        "{Recover}",
-        "{Mode}",
-        "{Enable}",
-        "{Var --clear}",
+    // 关节目标变量定义（MoveAbsJ 通过 --jointtarget_var 引用）
+    std::vector<std::string> var_cmds = {
     //    "{Var --type=jointtarget --name=（变量名）
     //                  --value={ jointtarget 共 10 位，不足补 0，单位：弧度 }}"
         "{Var --type=jointtarget --name=j0 --value={0,0,0,0,0,0,0,0,0,0}}",
         "{Var --type=jointtarget --name=j1 --value={0.1,-1.5,0,0,0,0,0,0,0,0}}",
-        "{Var --type=jointtarget --name=j2 --value={0.2,0,0,0,0,0,0,0,0,0}}",
-        "{Start}"
+        "{Var --type=jointtarget --name=j2 --value={0.2,0,0,0,0,0,0,0,0,0}}"
     };
 
     std::vector<std::string> moveabsj_cmd = {
-    //    "{MoveAbsJ --jointtarget_var=（关节目标变量名，需先在 init_cmds 中通过 Var 预定义）}"
+    //    "{MoveAbsJ --jointtarget_var=（关节目标变量名，需先通过 Var 预定义）}"
         "{MoveAbsJ --jointtarget_var=j1}",
         "{MoveAbsJ --jointtarget_var=j2}",
         "{MoveAbsJ --jointtarget_var=j0}"
     };
 
-    // ---- 连接机器人控制器 -------------------------------------------
+    // ---- 连接控制器并执行初始化指令（见 robot_init.h）----------------
+    // 初始化时清空变量并预定义关节目标变量 j0/j1/j2
 
-    std::cout << "Connecting: " << std::endl;
-    cpp_rpc::CPPClient client(robot_ip, 5868);
-    if (!client.IsConnected()) {
-        std::cerr << "Connection failed! Aborting all commands." << std::endl;
+    auto client_ptr = init_robot(robot_ip, false, true, true, var_cmds);
+    if (!client_ptr) {
         return -1;
     }
-    std::cout << "Connected: " << std::endl;
+    auto& client = *client_ptr;
 
     // ==================================================================
-    //  示例 1：通用同步 RPC（最常见用法）
-    //  返回值只有 return_code / subcmd_index / return_message
-    //  执行初始化
-    // ==================================================================
-    //  send_rpcsy<RespDemo>(client, init_cmds, 间隔ms)
-
-    send_rpcsy<RespDemo>(client, init_cmds, 100);
-
-    // ==================================================================
-    //  示例 2：通用异步 RPC（不等返回，通过回调处理结果）
-    //  for 循环持续发送 MoveAbsJ
+    //  通用同步 RPC（逐条等待返回）
     //  依次运动到 j1 -> j2 -> j0
     // ==================================================================
-    //  send_rpcAsy(client, moveabsj_cmd, 间隔ms)
+    //  send_rpcsy<RespDemo>(client, moveabsj_cmd, 间隔ms)
 
-    //持续发送 10 组指令
-    for(int i = 0; i < 10; ++i)
-    {
-        send_rpcAsy(client, moveabsj_cmd, 0);
-        delay_ms(200);
-    }
+    send_rpcsy<RespDemo>(client, moveabsj_cmd, 100);
+
+    // ==================================================================
+    //  异步发送（与同步发送相同的指令和间隔，不等返回；按需取消注释）
+    // ==================================================================
+    // send_rpcAsy(client, moveabsj_cmd, 100);
 
     return 0;
 }

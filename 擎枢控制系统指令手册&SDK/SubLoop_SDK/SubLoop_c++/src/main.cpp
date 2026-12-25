@@ -1,30 +1,26 @@
 ﻿#include "rpc_client.h"
+#include "robot_init.h"
 #include <iostream>
 #include <vector>
 #include <string>
 
 using namespace std;
 
-// 初始化命令列表
-vector<string> init_cmds = {
-    "{Clear}",
-    "{Disable}",
-    "{Recover}",
-    "{Mode}",
-    "{Enable}",
-    "{Var --clear}",
-    "{Start}",
-};
-
 int main() {
 #ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);
 #endif
     const std::string robot_ip = "192.168.11.11";
-    cpp_rpc::CPPClient client(robot_ip, 5868);
 
-    // 发送初始化指令
-    // send_rpcsy<RespDemo>(client, init_cmds, 1000);
+    // 连接控制器（见 robot_init.h）
+    auto client_ptr = connect_robot(robot_ip);
+    if (!client_ptr) {
+        return -1;
+    }
+    auto& client = *client_ptr;
+
+    // 发送初始化指令（按需取消注释；初始化指令序列见 robot_init.h）
+    // send_rpcsy<RespDemo>(client, make_init_cmds(false, true), 1000);
 
     // 第一条SubLoop指令
     vector<string> first_subloop_cmds = {
